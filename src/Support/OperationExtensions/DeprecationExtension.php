@@ -9,6 +9,7 @@ use Dedoc\Scramble\Support\PhpDoc;
 use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Support\Str;
 use PHPStan\PhpDocParser\Ast\PhpDoc\DeprecatedTagValueNode;
+use ReflectionAttribute;
 use ReflectionMethod;
 
 /**
@@ -30,9 +31,12 @@ class DeprecationExtension extends OperationExtension
             ? $this->getClassDeprecatedTagValues($reflectionAction->getDeclaringClass()->getName())
             : [];
         $deprecatedTags = $routeInfo->phpDoc()->getDeprecatedTagValues();
+        $deprecatedAttribute = $reflectionAction instanceof ReflectionMethod
+            ? ($reflectionAction->getAttributes(\Deprecated::class)[0] ?? null)
+            : null;
 
         // Skip if no deprecations found
-        if (! $deprecatedClassTags && ! $deprecatedTags) {
+        if (! $deprecatedClassTags && ! $deprecatedTags && ! $deprecatedAttribute) {
             return;
         }
 
@@ -42,7 +46,10 @@ class DeprecationExtension extends OperationExtension
             $description = $description->append("\n\n");
         }
 
-        $description = $description->append($this->generateDescription($deprecatedTags));
+        $methodDescription = $this->generateDescription($deprecatedTags);
+        $description = $description->append($methodDescription !== ''
+            ? $methodDescription
+            : $this->generateAttributeDescription($deprecatedAttribute));
 
         $operation
             ->description((string) $description)
@@ -76,5 +83,24 @@ class DeprecationExtension extends OperationExtension
     private function generateDescription(array $deprecatedTagValues): string
     {
         return implode("\n", array_map(fn ($tag) => $tag->description, $deprecatedTagValues));
+    }
+
+    /**
+     * @param  ReflectionAttribute<object>|null  $deprecatedAttribute
+     */
+    private function generateAttributeDescription(?ReflectionAttribute $deprecatedAttribute): string
+    {
+        if (! $deprecatedAttribute) {
+            return '';
+        }
+
+        $arguments = $deprecatedAttribute->getArguments();
+        $message = $arguments['message'] ?? $arguments[0] ?? null;
+        $since = $arguments['since'] ?? $arguments[1] ?? null;
+
+        return implode(' ', array_filter(
+            [$since, $message],
+            fn ($argument) => is_string($argument) && $argument !== '',
+        ));
     }
 }

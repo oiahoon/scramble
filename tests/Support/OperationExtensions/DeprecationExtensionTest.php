@@ -45,6 +45,63 @@ class Deprecated_Description_ResponseExtensionTest_Controller
     }
 }
 
+it('deprecated attribute sets key and description', function () {
+    $openApiDocument = generateForRoute(function () {
+        return RouteFacade::get('api/test', [Deprecated_Attribute_ResponseExtensionTest_Controller::class, 'deprecated']);
+    });
+
+    expect($openApiDocument['paths']['/test']['get'])
+        ->toHaveKey('description', '1.0.0 Use SomeOtherFunction instead')
+        ->toHaveKey('deprecated', true);
+});
+
+class Deprecated_Attribute_ResponseExtensionTest_Controller
+{
+    #[\Deprecated(message: 'Use SomeOtherFunction instead', since: '1.0.0')]
+    public function deprecated()
+    {
+        return false;
+    }
+}
+
+it('deprecated attribute supports positional arguments', function () {
+    $openApiDocument = generateForRoute(function () {
+        return RouteFacade::get('api/test', [Deprecated_Attribute_With_Positional_Arguments_ResponseExtensionTest_Controller::class, 'deprecated']);
+    });
+
+    expect($openApiDocument['paths']['/test']['get'])
+        ->toHaveKey('description', '2.0.0 Use the replacement instead')
+        ->toHaveKey('deprecated', true);
+});
+
+class Deprecated_Attribute_With_Positional_Arguments_ResponseExtensionTest_Controller
+{
+    #[\Deprecated('Use the replacement instead', '2.0.0')]
+    public function deprecated()
+    {
+        return false;
+    }
+}
+
+it('deprecated attribute without arguments sets deprecation key', function () {
+    $openApiDocument = generateForRoute(function () {
+        return RouteFacade::get('api/test', [Deprecated_Attribute_Without_Arguments_ResponseExtensionTest_Controller::class, 'deprecated']);
+    });
+
+    expect($openApiDocument['paths']['/test']['get'])
+        ->not()->toHaveKey('description')
+        ->toHaveKey('deprecated', true);
+});
+
+class Deprecated_Attribute_Without_Arguments_ResponseExtensionTest_Controller
+{
+    #[\Deprecated]
+    public function deprecated()
+    {
+        return false;
+    }
+}
+
 it('deprecated class with description sets keys', function () {
     $openApiDocument = generateForRoute(function () {
         return RouteFacade::get('api/test', [Deprecated_Class_Description_ResponseExtensionTest_Controller::class, 'deprecated']);
